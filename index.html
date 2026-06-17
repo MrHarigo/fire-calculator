@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIRE Calculator</title>
+<style>body{background:#fff}</style>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans,system-ui);color:var(--color-text-primary,#111);background:transparent;padding:1.5rem}
+h2{font-size:18px;font-weight:500;margin-bottom:1rem}
+h3{font-size:14px;font-weight:500;margin-bottom:.5rem;color:var(--color-text-secondary,#555)}
+.section{margin-bottom:1rem}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.card{background:var(--color-background-secondary,#f5f5f5);border-radius:8px;padding:.85rem 1rem}
+.card .lbl{font-size:12px;color:var(--color-text-secondary,#666);margin-bottom:4px}
+.card .val{font-size:20px;font-weight:500}
+.card .sub{font-size:11px;color:var(--color-text-tertiary,#999);margin-top:2px}
+.raised{background:var(--color-background-primary,#fff);border:0.5px solid var(--color-border-tertiary,rgba(0,0,0,.12));border-radius:12px;padding:1rem 1.25rem;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.row label{font-size:13px;color:var(--color-text-secondary,#666);min-width:210px}
+.row input[type=range]{flex:1}
+.row .out{font-size:13px;font-weight:500;min-width:60px;text-align:right}
+.divider{border:none;border-top:0.5px solid var(--color-border-tertiary,rgba(0,0,0,.1));margin:1rem 0}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--color-text-secondary,#666);margin-bottom:8px}
+.legend span{display:flex;align-items:center;gap:5px}
+.dot{width:10px;height:10px;border-radius:2px;display:inline-block}
+.badge{font-size:10px;padding:1px 6px;border-radius:4px}
+.b-mort{background:var(--color-background-warning,#fff8e1);color:var(--color-text-warning,#b45309)}
+.b-fire{background:var(--color-background-success,#e6f4ea);color:var(--color-text-success,#1a7f37)}
+.b-pen{background:var(--color-background-info,#e8f0fe);color:var(--color-text-info,#1a56db)}
+.b-ret{background:var(--color-background-secondary,#f0f0f0);color:var(--color-text-secondary,#555)}
+.b-ideco{background:#fff3e0;color:#b45309}
+.info-box{font-size:12px;color:var(--color-text-secondary,#666);background:var(--color-background-secondary,#f5f5f5);border-radius:8px;padding:.6rem .85rem;margin-top:6px}
+.warn-box{font-size:12px;color:#b45309;background:#fff8e1;border-radius:8px;padding:.6rem .85rem;margin-top:6px}
+.toggle-group{display:flex;border:0.5px solid var(--color-border-tertiary,rgba(0,0,0,.12));border-radius:6px;overflow:hidden}
+.toggle-btn{flex:1;padding:4px 12px;font-size:12px;cursor:pointer;background:transparent;border:none;color:var(--color-text-secondary,#666)}
+.toggle-btn.active{background:var(--color-background-info,#e8f0fe);color:var(--color-text-info,#1a56db)}
+.tip-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;background:var(--color-background-info,#e8f0fe);color:var(--color-text-info,#1a56db);font-size:10px;font-weight:600;cursor:help;flex-shrink:0;vertical-align:middle;margin-left:4px}
+.tip-icon::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:0;background:#111;color:#fff;font-size:11px;line-height:1.5;padding:6px 10px;border-radius:6px;white-space:pre-wrap;width:280px;opacity:0;pointer-events:none;z-index:999;transition:opacity 0.1s}
+.tip-icon:hover::after{opacity:1}
+.tab-bar{display:flex;gap:0;border-bottom:1px solid var(--color-border-tertiary,rgba(0,0,0,.12));margin-bottom:1rem}
+.tab{padding:7px 16px;font-size:13px;cursor:pointer;border:none;background:transparent;color:var(--color-text-secondary,#666);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.active{color:var(--color-text-primary,#111);border-bottom-color:var(--color-text-primary,#111);font-weight:500}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+</style>
+</head>
+<body>
+
+<h2>FIRE projection — advanced</h2>
+
+<div class="section">
+  <div class="grid4">
+    <div class="card"><div class="lbl">FIRE age <span class="tip-icon" data-tip="Earliest age where portfolio survives to&#10;age 80 without going negative.&#10;Retiring earlier = runs out before 80.&#10;Retiring later = money left over at 80.">?</span></div><div class="val" id="c-fire-age">—</div><div class="sub" id="c-fire-yrs"></div></div>
+    <div class="card"><div class="lbl">Portfolio at FIRE <span class="tip-icon" data-tip="combined = main portfolio + iDeCo&#10;Snapshot at start of FIRE year (before growth).&#10;In lump mode at/after 60: iDeCo already&#10;merged into main.">?</span></div><div class="val" id="c-port-fire">—</div><div class="sub" id="c-surplus"></div></div>
+    <div class="card"><div class="lbl">Monthly mortgage <span class="tip-icon" data-tip="Standard annuity formula:&#10;P × r(1+r)ⁿ / ((1+r)ⁿ − 1)&#10;P = loan = house − down payment&#10;r = annual rate / 12&#10;n = term × 12 (months)">?</span></div><div class="val" id="c-monthly-mort">—</div><div class="sub" id="c-mort-end"></div></div>
+    <div class="card"><div class="lbl">iDeCo at 60 <span class="tip-icon" data-tip="Balance captured at age 60 before payout.&#10;Growth each year (Phase 2 → age 59):&#10;  pi = pi × (1 + iDeCoRet − inflation)&#10;       + monthly contrib × 12 / 1000&#10;Locked — cannot withdraw before 60.">?</span></div><div class="val" id="c-ideco-at-60">—</div><div class="sub" id="c-ideco-sub"></div></div>
+    <div class="card"><div class="lbl">Balance at 80 <span class="tip-icon" data-tip="Combined portfolio at age 80.&#10;Near ¥0M = efficient plan (die with zero).&#10;Large positive = retired too late or&#10;  could spend more in retirement.">?</span></div><div class="val" id="c-fire-num">—</div><div class="sub" id="c-fire-num-sub"></div></div>
+  </div>
+</div>
+
+<div class="raised" style="margin-bottom:1rem">
+  <div class="row"><label>Annual savings (¥M)</label><input type="range" min="0.5" max="10" step="0.1" value="4.8" id="s-savings"><span class="out" id="o-savings">¥4.8M</span></div>
+  <div class="row"><label>Expected return (nominal %) <span class="tip-icon" data-tip="real return = nominal − inflation&#10;Applied to both main portfolio and iDeCo each year.">?</span></label><input type="range" min="3" max="10" step="0.5" value="6" id="s-ret"><span class="out" id="o-ret">6%</span></div>
+  <h3>Retirement</h3>
+  <div class="row"><label>Planned FIRE age</label><input type="range" min="30" max="70" step="1" value="45" id="s-fire-age"><span class="out" id="o-fire-age">45</span></div>
+  <div class="row"><label>Annual spend in retirement (¥M)</label><input type="range" min="1" max="10" step="0.1" value="5.5" id="s-spend"><span class="out" id="o-spend">¥5.5M</span></div>
+  <div class="info-box" id="retirement-info">—</div>
+</div>
+
+<div class="tab-bar">
+  <button class="tab active" data-tab="acc">Accumulation</button>
+  <button class="tab" data-tab="ret">Retirement</button>
+</div>
+
+<div class="tab-panel active" id="tab-acc">
+<div class="raised">
+  <h3>Accumulation</h3>
+  <div class="row"><label>Starting portfolio (¥M)</label><input type="range" min="1" max="20" step="0.5" value="3" id="s-start"><span class="out" id="o-start">¥10M</span></div>
+  <div class="row"><label>Inflation (%)</label><input type="range" min="0" max="4" step="0.25" value="2" id="s-inf"><span class="out" id="o-inf">2%</span></div>
+  <div class="info-box" id="nisa-info"></div>
+</div>
+
+<div class="raised">
+  <h3>Mortgage &amp; iDeCo</h3>
+  <div class="row">
+    <label>House purchase timing</label>
+    <div class="toggle-group" id="buytime-toggle">
+      <button class="toggle-btn active" data-mode="auto">Auto (fund ready)</button>
+      <button class="toggle-btn" data-mode="fixed">Fixed age</button>
+    </div>
+  </div>
+  <div class="row" id="buy-age-row" style="display:none">
+    <label>Target buy age</label>
+    <input type="range" min="28" max="50" step="1" value="32" id="s-buy-age">
+    <span class="out" id="o-buy-age">32</span>
+  </div>
+  <div class="row"><label>House cost (¥M)</label><input type="range" min="10" max="50" step="1" value="20" id="s-house"><span class="out" id="o-house">¥20M</span></div>
+  <div class="row"><label>Down payment (% of house) <span class="tip-icon" data-tip="down amount = house cost × down %&#10;&#10;Auto mode: Phase 1 ends when&#10;  down fund ≥ down amount&#10;Fixed mode: shortfall drawn from NISA">?</span></label><input type="range" min="10" max="30" step="1" value="20" id="s-downpct"><span class="out" id="o-downpct">20%</span></div>
+  <div class="row"><label>Interest rate (%)</label><input type="range" min="0.3" max="3" step="0.1" value="1.0" id="s-mrate"><span class="out" id="o-mrate">0.7%</span></div>
+  <div class="row"><label>Loan term (years)</label><input type="range" min="5" max="35" step="1" value="15" id="s-mterm"><span class="out" id="o-mterm">35yr</span></div>
+  <div class="row"><label>iDeCo monthly contribution (¥K)</label><input type="range" min="5" max="23" step="1" value="23" id="s-ideco"><span class="out" id="o-ideco">¥23K</span></div>
+  <div class="info-box" id="mort-info"></div>
+  <div id="down-warn" class="warn-box" style="display:none"></div>
+  <div style="margin-top:10px;font-size:12px;color:var(--color-text-secondary,#666)">
+    住宅ローン控除 (tax deduction) applies for the first 13 years on new builds. Max annual deduction = 0.7% of outstanding loan balance, capped at ¥210K/yr for general housing.
+  </div>
+</div>
+
+<div class="raised">
+  <h3>Homeownership running costs</h3>
+  <div class="row"><label>Fire / earthquake insurance <span class="tip-icon" data-tip="house cost × 0.35% / yr">?</span></label><span style="flex:1"></span><span class="out" id="o-insurance">—</span></div>
+  <div class="row"><label>Repair &amp; maintenance fund <span class="tip-icon" data-tip="house cost × 0.75% / yr">?</span></label><span style="flex:1"></span><span class="out" id="o-repair">—</span></div>
+  <div class="row"><label>Property tax 固定資産税 <span class="tip-icon" data-tip="house cost × 0.9% / yr&#10;(≈ assessed value × 1.4% × 65% ratio)">?</span></label><span style="flex:1"></span><span class="out" id="o-ptax">—</span></div>
+  <div class="info-box" id="housing-info"></div>
+</div>
+
+<div class="raised">
+  <h3>Family</h3>
+  <div class="row"><label>First child arrival (your age)</label><input type="range" min="28" max="42" step="1" value="32" id="s-child-age"><span class="out" id="o-child-age">32</span></div>
+  <div class="row"><label>Number of children</label><input type="range" min="0" max="3" step="1" value="0" id="s-children"><span class="out" id="o-children">0</span></div>
+  <div class="row"><label>Annual cost per child (¥K/yr)</label><input type="range" min="50" max="300" step="10" value="100" id="s-child-cost"><span class="out" id="o-child-cost">¥100K</span></div>
+  <div class="info-box" id="family-info">No children — family costs disabled.</div>
+</div>
+</div>
+
+<div class="tab-panel" id="tab-ret">
+<div class="raised">
+  <h3>iDeCo unlock at 60</h3>
+  <div class="row">
+    <label>Payout mode</label>
+    <div class="toggle-group" id="ideco-toggle">
+      <button class="toggle-btn" data-mode="lump">Lump sum (一時金)</button>
+      <button class="toggle-btn active" data-mode="annuity">Annuity (年金)</button>
+    </div>
+  </div>
+  <div class="row" id="annuity-row" style="display:flex">
+    <label>Annuity over N years</label>
+    <input type="range" min="10" max="20" step="1" value="15" id="s-ideco-payout-years">
+    <span class="out" id="o-ideco-payout-years">15yr</span>
+  </div>
+  <div class="info-box" style="margin-top:8px">
+    <b>Lump sum (一時金)</b> — taxed as 退職所得. Deduction = ¥400K × contribution years (≤20yr) or ¥800K + ¥700K × (years−20). Only half the remaining amount is taxable. For most early-FIRE participants the entire balance is tax-free or near it.<br><br>
+    <b>Annuity (年金)</b> — paid over N years, taxed as 雑所得 with 公的年金等控除 (same deduction as regular pension). Spreads the tax burden but keeps iDeCo invested and growing during payout. If combined with public pension at 65, both count toward the deduction limit — may push more income into taxable range.
+  </div>
+</div>
+
+<div class="raised">
+  <h3>Pension at 65</h3>
+  <div class="row"><label>Avg monthly salary 標準報酬月額 (¥K, gross) <span class="tip-icon" data-tip="GROSS salary before tax and 社会保険料.&#10;Note: 厚生年金 cap is ¥650K — above that, pension stops increasing.&#10;&#10;Formula:&#10;  厚生年金 = salary × 0.5481% × months employed&#10;  国民年金 = ¥816K/yr (full 40-yr assumed)&#10;  total = sum, paid from age 65">?</span></label><input type="range" min="200" max="1000" step="10" value="1000" id="s-avg-salary"><span class="out" id="o-avg-salary">¥1000K</span></div>
+  <div class="info-box" id="pension-info">—</div>
+  <div class="info-box" style="margin-top:6px">Pension payouts are taxable as 雑所得, but 公的年金等控除 deducts ¥1.1M/yr (age 65+, pension ≤ ¥3.3M). At typical early-FIRE amounts (¥1–1.5M/yr) effective tax is near zero. iDeCo lump sum gets 退職所得控除 (¥400K × contribution years) — often fully tax-free for most balances.</div>
+</div>
+</div>
+
+<hr class="divider">
+
+<div class="legend">
+  <span><span class="dot" style="background:#3266ad"></span>Main portfolio (NISA)</span>
+  <span><span class="dot" style="background:#2d9e4f;border-radius:0;border:1px dashed #2d9e4f"></span>Down fund (Ph1)</span>
+  <span><span class="dot" style="background:#e07c2a;border-radius:0"></span>iDeCo (Ph2–4)</span>
+  <span><span class="dot" style="background:#7c5cbf;border-radius:0"></span>Combined</span>
+</div>
+<div style="position:relative;width:100%;height:300px"><canvas id="chart"></canvas></div>
+
+<hr class="divider">
+
+<div id="annual-table" style="overflow-x:auto"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const DOB = new Date('1998-08-16');
+const START_AGE = Math.round((Date.now() - DOB) / (365.25*24*3600*1000));
+const MAXAGE = 80;
+const HEALTHCARE_BUMP = 0.3;
+const NISA_ANNUAL = 3.6;    // ¥M/yr max NISA contribution (新NISA成長投資枠+積立)
+const NISA_LIFETIME = 18.0; // ¥M lifetime contribution cap
+const WORK_START_AGE = 22;  // assumed employment start age for pension calc
+
+let chart;
+let iDeCoPayoutMode = 'annuity';
+let houseBuyMode = 'auto';
+
+const sliders = ['start','savings','ret','inf','house','downpct','mrate','mterm',
+  'ideco','fire-age','spend','avg-salary',
+  'child-age','children','child-cost','ideco-payout-years','buy-age'];
+
+function fmt(v, d=1){ return '¥'+v.toFixed(d)+'M'; }
+
+function mortgagePayment(loan, annualRate, years){
+  const r = annualRate/100/12, n = years*12;
+  if(r < 0.00001) return loan/n;
+  return loan * (r*Math.pow(1+r,n)) / (Math.pow(1+r,n)-1);
+}
+
+function childrenAtAge(age, arrivalAge, numKids){
+  let count = 0;
+  for(let i = 0; i < numKids; i++){
+    const born = arrivalAge + i*2;
+    if(age >= born && age < born+18) count++;
+  }
+  return count;
+}
+
+function deductionForYear(mortYear, loan, mrate, mterm){
+  if(loan <= 0 || mortYear < 1 || mortYear > 13 || mortYear > mterm) return 0;
+  const r = mrate/100/12, n = mterm*12, k = mortYear*12;
+  const balM = r < 0.00001
+    ? loan*(1-k/n)
+    : loan*(Math.pow(1+r,n)-Math.pow(1+r,k))/(Math.pow(1+r,n)-1);
+  return Math.min(balM*0.007, 0.21);
+}
+
+
+function calc(){
+  const g = id => parseFloat(document.getElementById('s-'+id).value);
+
+  const start        = g('start');
+  const savings      = g('savings');
+  const retNom       = g('ret')/100;
+  const inf          = g('inf')/100;
+  const house        = g('house');
+  const downPct      = g('downpct')/100;
+  const downAmt      = house * downPct;
+  const mrate        = g('mrate');
+  const mterm        = Math.round(g('mterm'));
+  const idecoMonthly = g('ideco');
+  const idecoAnnual  = idecoMonthly * 12 / 1000;
+  const fireAgeManual  = Math.round(g('fire-age'));
+  const spend          = g('spend');
+  const avgSalaryK     = g('avg-salary');
+  const childArrivalAge  = Math.round(g('child-age'));
+  const numChildren      = Math.round(g('children'));
+  const childCostM       = g('child-cost') / 1000;
+  const idecoPayoutYears = Math.round(g('ideco-payout-years'));
+  const targetBuyAge    = Math.round(g('buy-age'));
+
+  const realRet      = retNom - inf;
+  const idecoRealRet = realRet;
+
+  const insuranceK   = Math.round(house * 3.5);
+  const repairK      = Math.round(house * 7.5);
+  const ptaxK        = Math.round(house * 9);
+  const housingCostsM = (insuranceK + repairK + ptaxK) / 1000;
+
+  const loan         = Math.max(0, house - downAmt);
+  const monthlyMort  = loan > 0 ? mortgagePayment(loan*1e6, mrate, mterm) : 0;
+  const annualMortM  = monthlyMort * 12 / 1e6;
+
+  // Update display outputs
+  document.getElementById('o-start').textContent      = fmt(start);
+  document.getElementById('o-savings').textContent    = fmt(savings);
+  document.getElementById('o-ret').textContent        = g('ret').toFixed(1)+'%';
+  document.getElementById('o-inf').textContent        = g('inf').toFixed(2)+'%';
+  document.getElementById('o-house').textContent      = fmt(house,0);
+  document.getElementById('o-downpct').textContent    = g('downpct').toFixed(0)+'% = ¥'+downAmt.toFixed(1)+'M';
+  document.getElementById('o-mrate').textContent      = g('mrate').toFixed(1)+'%';
+  document.getElementById('o-mterm').textContent      = mterm+'yr';
+  document.getElementById('o-ideco').textContent      = '¥'+idecoMonthly+'K';
+  document.getElementById('o-fire-age').textContent   = fireAgeManual;
+  document.getElementById('o-spend').textContent = fmt(g('spend'));
+  document.getElementById('o-avg-salary').textContent = '¥'+Math.round(avgSalaryK)+'K';
+  document.getElementById('o-child-age').textContent  = childArrivalAge;
+  document.getElementById('o-children').textContent   = numChildren;
+  document.getElementById('o-child-cost').textContent = '¥'+g('child-cost')+'K';
+  document.getElementById('o-ideco-payout-years').textContent = idecoPayoutYears+'yr';
+  document.getElementById('o-buy-age').textContent = targetBuyAge;
+  document.getElementById('o-insurance').textContent  = '¥'+insuranceK+'K';
+  document.getElementById('o-repair').textContent     = '¥'+repairK+'K';
+  document.getElementById('o-ptax').textContent       = '¥'+ptaxK+'K';
+  const housingTotalK = insuranceK + repairK + ptaxK;
+  document.getElementById('housing-info').textContent =
+    'Total ¥'+housingTotalK+'K/yr  |  ¥'+Math.round(housingTotalK/12)+'K/mo  (starts when mortgage begins)';
+
+  // Mortgage info
+  const totalInterest = (monthlyMort*mterm*12 - loan*1e6) / 1e6;
+  const deductYears = Math.min(13, mterm);
+  let totalDeduct = 0;
+  { const r=mrate/100/12, n=mterm*12, rn=Math.pow(1+r,n);
+    for(let dy=1; dy<=deductYears; dy++){
+      const k=dy*12;
+      const balM = r<0.00001 ? loan*(1-k/n) : loan*(rn-Math.pow(1+r,k))/(rn-1);
+      totalDeduct += Math.min(balM*0.007, 0.21);
+    }
+  }
+  document.getElementById('mort-info').textContent =
+    'Down payment ¥'+downAmt.toFixed(1)+'M  |  Loan ¥'+loan.toFixed(1)+'M  |  Monthly ¥'+Math.round(monthlyMort/1000)+
+    'K  |  Annual ¥'+annualMortM.toFixed(3)+'M  |  Total interest ¥'+totalInterest.toFixed(1)+
+    'M  |  Est. 控除 total ¥'+totalDeduct.toFixed(2)+'M over '+deductYears+'yr';
+
+  // Family info
+  if(numChildren === 0){
+    document.getElementById('family-info').textContent = 'No children — family costs disabled.';
+  } else {
+    const firstBorn = childArrivalAge;
+    const lastBorn  = childArrivalAge + (numChildren-1)*2;
+    const familyEnd = lastBorn + 18;
+    const peakCostM = numChildren * childCostM;
+    document.getElementById('family-info').textContent =
+      'Children born at your ages '+firstBorn+(numChildren>1?' – '+lastBorn:'')+
+      '. Dependent costs until age '+familyEnd+
+      '. Peak: ¥'+(peakCostM*1000).toFixed(0)+'K/yr (all '+numChildren+' dependent).';
+  }
+
+  // Monthly mortgage card
+  document.getElementById('c-monthly-mort').textContent = loan > 0 ? '¥'+Math.round(monthlyMort/1000)+'K' : '—';
+
+  // ── PASS 1: accumulation forward ──────────────────────────────────────────
+  let pm = start;
+  let pi = 0;
+  let mortStartAge = null;
+  let houseBought = false;
+  let downFund = 0;
+  let nisaContribTotal = 0;
+
+  for(let age = START_AGE; age <= MAXAGE; age++){
+    // Phase 1→2 transition
+    if(!houseBought){
+      const triggerBuy = houseBuyMode === 'auto' ? downFund >= downAmt : age === targetBuyAge;
+      if(triggerBuy){
+        mortStartAge = age;
+        houseBought = true;
+        if(houseBuyMode === 'fixed'){
+          pm -= Math.max(0, downAmt - downFund); // shortfall from NISA
+          pm += Math.max(0, downFund - downAmt); // surplus cash invested
+        }
+        downFund = 0;
+      }
+    }
+    const isMortActive = houseBought && age >= mortStartAge && age < mortStartAge + mterm;
+    const mortYear = houseBought ? age - mortStartAge + 1 : 0;
+    const deduct = houseBought ? deductionForYear(mortYear, loan, mrate, mterm) : 0;
+    const mortCost = isMortActive ? annualMortM : 0;
+    const housing = houseBought ? housingCostsM : 0;
+    const kids = childrenAtAge(age, childArrivalAge, numChildren);
+    const familyCost = kids * childCostM;
+
+    if(!houseBought){
+      // Phase 1: first min(savings, 3.6M) → pm (NISA then taxable), rest → down fund
+      const investThisYear = Math.min(savings, NISA_ANNUAL);
+      const downThisYear   = Math.max(0, savings - NISA_ANNUAL);
+      const nisaRoom = Math.max(0, NISA_LIFETIME - nisaContribTotal);
+      nisaContribTotal += Math.min(investThisYear, nisaRoom);
+      downFund += downThisYear;
+      pm = pm*(1+realRet) + investThisYear - familyCost;
+      // pi stays 0 (iDeCo starts at Phase 2)
+    } else {
+      // Phase 2+: savings to pm, iDeCo to pi
+      const iDeCoContrib = age < 60 ? idecoAnnual : 0;
+      pm = pm*(1+realRet) + savings - mortCost - housing - familyCost + deduct;
+      pi = pi*(1+idecoRealRet) + iDeCoContrib;
+    }
+  }
+
+  // ── PASS 2: NISA info / down-fund status ─────────────────────────────────
+  // NISA info box
+  const investPerYr = Math.min(savings, NISA_ANNUAL);
+  const downPerYr   = Math.max(0, savings - NISA_ANNUAL);
+  const nisaFillAge = START_AGE + Math.ceil(NISA_LIFETIME / investPerYr);
+  let nisaInfoText;
+  if(houseBuyMode === 'auto'){
+    if(downPerYr <= 0){
+      nisaInfoText = `NISA: ¥${investPerYr.toFixed(1)}M/yr (all savings ≤ ¥${NISA_ANNUAL}M cap) — no down fund accumulating. Raise total savings above ¥${NISA_ANNUAL}M to fund the down payment in auto mode.`;
+    } else {
+      const yrsToDown = Math.ceil(downAmt / downPerYr);
+      nisaInfoText = `NISA: ¥${investPerYr.toFixed(1)}M/yr → fills ¥${NISA_LIFETIME}M at ~age ${nisaFillAge}  |  Down fund: ¥${downPerYr.toFixed(1)}M/yr → ¥${downAmt.toFixed(1)}M ready ~age ${START_AGE + yrsToDown}`;
+    }
+  } else {
+    const fundAtBuy = downPerYr * (targetBuyAge - START_AGE);
+    const shortfall = Math.max(0, downAmt - fundAtBuy);
+    nisaInfoText = `NISA: ¥${investPerYr.toFixed(1)}M/yr → fills at ~age ${nisaFillAge}  |  Down fund at buy: ¥${Math.min(fundAtBuy, downAmt).toFixed(1)}M`;
+    if(shortfall > 0.01) nisaInfoText += `  |  ⚠ ¥${shortfall.toFixed(1)}M shortfall drawn from NISA at age ${targetBuyAge}`;
+  }
+  document.getElementById('nisa-info').textContent = nisaInfoText;
+
+  // Warn if down payment never reached (auto mode only)
+  const downWarnEl = document.getElementById('down-warn');
+  if(!houseBought && houseBuyMode === 'auto'){
+    downWarnEl.style.display = '';
+    downWarnEl.textContent = 'Down fund never reaches ¥'+downAmt.toFixed(1)+'M — house purchase skipped. Raise savings above ¥'+NISA_ANNUAL+'M/yr or switch to Fixed age mode.';
+  } else {
+    downWarnEl.style.display = 'none';
+  }
+
+  // ── PASS 3: final forward sim (FIRE detected inline via SWR) ─────────────
+  function runPass3(penVal) {
+  let fireAge = null;
+  const rows = [];
+  let pm = start;
+  let pi = 0;
+  let pm_nisa = start;
+  let mortStartAge = null;
+  let houseBought = false;
+  let downFund = 0;
+  let nisaContribTotal = 0;
+  let iDeCoAt60Final = null;
+  let computedSpend = 0; // lifestyle spend = portfolio_at_fire × withdrawalPct (set at FIRE age)
+
+  for(let age = START_AGE; age <= MAXAGE; age++){
+    if(!houseBought){
+      const triggerBuy = houseBuyMode === 'auto' ? downFund >= downAmt : age === targetBuyAge;
+      if(triggerBuy){
+        mortStartAge = age;
+        houseBought = true;
+        if(houseBuyMode === 'fixed'){
+          pm -= Math.max(0, downAmt - downFund);
+          pm += Math.max(0, downFund - downAmt);
+        }
+        downFund = 0;
+      }
+    }
+
+    // iDeCo unlocks at 60 — capture balance now; lump applied AFTER row push so row shows true breakdown
+    if(age === 60){
+      iDeCoAt60Final = pi;
+    }
+
+    const isMortActive = houseBought && age >= mortStartAge && age < mortStartAge+mterm;
+    const mortYear = houseBought ? age - mortStartAge + 1 : 0;
+    const deduct = deductionForYear(mortYear, loan, mrate, mterm);
+    const mortCost = isMortActive ? annualMortM : 0;
+    const housing = houseBought ? housingCostsM : 0;
+    const kids = childrenAtAge(age, childArrivalAge, numChildren);
+    const familyCost = kids * childCostM;
+    const penIncome = age >= 65 ? penVal : 0;
+
+    // FIRE: trigger at manually set age
+    if(!fireAge && age === fireAgeManual){
+      fireAge = age;
+      computedSpend = spend;
+    }
+
+    const isFireYear = age === fireAge;
+    const isRetired = fireAge !== null && age >= fireAge;
+
+    // iDeCo annuity payout: starts at 60 regardless of FIRE status
+    let iDeCoPayoutThisYear = 0;
+    if(iDeCoPayoutMode === 'annuity' && iDeCoAt60Final !== null && age >= 60 && age < 60+idecoPayoutYears){
+      iDeCoPayoutThisYear = iDeCoAt60Final / idecoPayoutYears;
+    }
+
+    // Phase label
+    let phase;
+    if(!isRetired){
+      phase = (!houseBought || (mortStartAge !== null && age < mortStartAge)) ? 1 : 2;
+    } else {
+      if(age >= 65) phase = 5;
+      else if(age >= 60) phase = 4;
+      else phase = 3;
+    }
+
+    const spendNominal = isRetired
+      ? Math.round(Math.max(0, computedSpend * Math.pow(1+inf, age-START_AGE) - penIncome) * 10) / 10
+      : null;
+    rows.push({
+      age, phase,
+      port_main: Math.round(pm*10)/10,
+      nisa_bal: Math.round(Math.max(0, pm_nisa)*10)/10,
+      taxable_bal: Math.round(Math.max(0, pm - pm_nisa)*10)/10,
+      port_ideco: Math.round(pi*10)/10,
+      down_fund: Math.round(downFund*10)/10,
+      combined: Math.round((pm+pi+downFund)*10)/10,
+      mortCostAnnual: Math.round(mortCost*100)/100,
+      housingAnnual: Math.round(housing*100)/100,
+      familyCostAnnual: Math.round(familyCost*100)/100,
+      numKids: kids,
+      deduct: Math.round(deduct*100)/100,
+      penIncome: Math.round(penIncome*10)/10,
+      iDeCoPayoutThisYear: Math.round(iDeCoPayoutThisYear*100)/100,
+      isMortActive, isFireYear, isRetired,
+      isNegative: pm < 0,
+      spendNominal
+    });
+
+    // Apply iDeCo lump sum after row push so the age-60 row shows the real pre-merge breakdown
+    if(age === 60 && iDeCoPayoutMode === 'lump'){ pm += pi; pi = 0; }
+
+    if(!isRetired){
+      if(!houseBought){
+        // Phase 1: invest up to NISA_ANNUAL in pm (NISA→taxable), rest to down fund
+        const investThisYear = Math.min(savings, NISA_ANNUAL);
+        const downThisYear   = Math.max(0, savings - NISA_ANNUAL);
+        const nisaRoom = Math.max(0, NISA_LIFETIME - nisaContribTotal);
+        const nisaContrib = Math.min(investThisYear, nisaRoom);
+        nisaContribTotal += nisaContrib;
+        downFund += downThisYear;
+        pm = pm*(1+realRet) + investThisYear - familyCost;
+        pm_nisa = Math.min(pm_nisa*(1+realRet) + nisaContrib, Math.max(0, pm));
+      } else {
+        // Phase 2: savings to pm, annuity payout added
+        const nisaRoom2 = Math.max(0, NISA_LIFETIME - nisaContribTotal);
+        const nisaContrib2 = Math.min(Math.min(savings, NISA_ANNUAL), nisaRoom2);
+        nisaContribTotal += nisaContrib2;
+        pm = pm*(1+realRet) + savings - mortCost - housing - familyCost + deduct + iDeCoPayoutThisYear;
+        pm_nisa = Math.min(pm_nisa*(1+realRet) + nisaContrib2, Math.max(0, pm));
+        if(age < 60){
+          pi = pi*(1+idecoRealRet) + idecoAnnual;
+        } else if(iDeCoPayoutMode === 'annuity' && pi > 0){
+          pi = Math.max(pi*(1+idecoRealRet) - iDeCoPayoutThisYear, 0);
+        }
+      }
+    } else {
+      const netWithdrawal = computedSpend + HEALTHCARE_BUMP + mortCost + housing + familyCost
+        - penIncome - iDeCoPayoutThisYear;
+      pm = pm*(1+realRet) - netWithdrawal + deduct;
+      pm_nisa = Math.min(pm_nisa*(1+realRet), Math.max(0, pm));
+      if(age < 60){
+        pi = pi*(1+idecoRealRet); // still locked, growing
+      } else if(iDeCoPayoutMode === 'annuity' && pi > 0){
+        pi = Math.max(pi*(1+idecoRealRet) - iDeCoPayoutThisYear, 0);
+      }
+      // lump mode age >= 60: pi already zeroed at 60, stays 0
+    }
+  }
+  return { fireAge, rows, iDeCoAt60Final, mortStartAge, computedSpend };
+  } // end runPass3
+
+  // Pension computed directly from manual FIRE age (no prelim run needed)
+  const empMonths = Math.max(0, (fireAgeManual - WORK_START_AGE) * 12);
+  const pensionSalaryK = Math.min(avgSalaryK, 650); // 厚生年金 cap at ¥650K
+  const kouseiNenkin = (pensionSalaryK * 1000 * 0.005481 * empMonths) / 1e6; // ¥M/yr
+  const kokuminNenkin = 0.816; // ¥M/yr (full 40-yr, 国民年金 paid until 60)
+  const pen = Math.round((kouseiNenkin + kokuminNenkin) * 10) / 10;
+  const result = runPass3(pen);
+  const { fireAge, rows, iDeCoAt60Final, computedSpend } = result;
+  mortStartAge = result.mortStartAge;
+
+  // ── Update output cards ───────────────────────────────────────────────────
+  const fireRow = rows.find(r => r.isFireYear);
+  const row60   = rows.find(r => r.age === 60);
+
+  document.getElementById('c-fire-age').textContent = 'Age '+fireAgeManual;
+  document.getElementById('c-fire-yrs').textContent = (fireAgeManual-START_AGE)+' yrs of accumulation';
+  document.getElementById('c-port-fire').textContent =
+    fireRow ? fmt(fireRow.combined) : '—';
+  document.getElementById('c-surplus').textContent = fireRow
+    ? fmt(computedSpend)+'/yr lifestyle ('+(fireRow.combined > 0 ? (computedSpend/fireRow.combined*100).toFixed(1) : '—')+'% withdrawal)'
+    : '';
+
+  // Retirement info box
+  if(fireRow){
+    const totalAnnual = computedSpend + HEALTHCARE_BUMP + fireRow.housingAnnual + fireRow.familyCostAnnual;
+    document.getElementById('retirement-info').textContent =
+      'Portfolio at '+fireAgeManual+': '+fmt(fireRow.combined)+
+      '  →  '+fmt(computedSpend)+'/yr lifestyle spend'+
+      '  |  Total incl. housing & healthcare: '+fmt(totalAnnual,2)+'/yr'+
+      '  |  Pension from 65: '+fmt(pen)+'/yr';
+  } else {
+    document.getElementById('retirement-info').textContent = 'Adjust FIRE age — house may not be purchased yet.';
+  }
+  document.getElementById('c-mort-end').textContent =
+    mortStartAge !== null
+    ? 'house age '+mortStartAge+', paid off '+( mortStartAge+mterm)
+    : 'no house purchase';
+
+  // Pension info display
+  document.getElementById('pension-info').textContent =
+    'FIRE age '+fireAgeManual+' → '+empMonths+' months employed (age '+WORK_START_AGE+'–'+fireAgeManual+')\n厚生年金: ¥'+Math.round(kouseiNenkin*1000)+'K/yr  +  国民年金: ¥816K/yr  =  '+fmt(pen)+'/yr from age 65';
+
+  // iDeCoAt60Final is the balance at 60 before any payout; row60.port_ideco is 0 in lump mode
+  const ideco60val = iDeCoAt60Final !== null ? iDeCoAt60Final : (row60 ? row60.port_ideco : null);
+  document.getElementById('c-ideco-at-60').textContent = ideco60val !== null ? fmt(ideco60val) : '—';
+  document.getElementById('c-ideco-sub').textContent =
+    iDeCoPayoutMode === 'lump' ? 'paid as lump sum at 60'
+    : 'annuity over '+idecoPayoutYears+'yr from 60';
+
+  // Balance at 80 card
+  const rowMaxAge = rows.find(r => r.age === MAXAGE);
+  document.getElementById('c-fire-num').textContent = rowMaxAge ? fmt(rowMaxAge.combined) : '—';
+  document.getElementById('c-fire-num-sub').textContent = rowMaxAge
+    ? (rowMaxAge.combined < 5 ? 'on track — near zero at 80' : 'positive — retire earlier or spend more')
+    : '';
+
+  // ── Chart ─────────────────────────────────────────────────────────────────
+  if(chart) chart.destroy();
+  chart = new Chart(document.getElementById('chart'), {
+    type: 'line',
+    data: {
+      labels: rows.map(r => r.age),
+      datasets: [
+        { label:'Main portfolio', data: rows.map(r => r.port_main),
+          borderColor:'#3266ad', backgroundColor:'rgba(50,102,173,0.07)',
+          fill:true, tension:0.3, pointRadius:0, borderWidth:2 },
+        { label:'Down fund', data: rows.map(r => r.down_fund),
+          borderColor:'#2d9e4f', borderDash:[3,3],
+          fill:false, tension:0.3, pointRadius:0, borderWidth:1.5 },
+        { label:'iDeCo', data: rows.map(r => r.port_ideco),
+          borderColor:'#e07c2a', borderDash:[5,4],
+          fill:false, tension:0.3, pointRadius:0, borderWidth:2 },
+        { label:'Combined', data: rows.map(r => r.combined),
+          borderColor:'#7c5cbf', borderDash:[2,2],
+          fill:false, tension:0.3, pointRadius:0, borderWidth:1.5 }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{
+        legend:{ display:false },
+        tooltip:{ callbacks:{ label: ctx => ctx.dataset.label+': '+fmt(ctx.parsed.y) }}
+      },
+      scales:{
+        x:{ title:{display:true,text:'Age',font:{size:11},color:'#888'},
+            ticks:{color:'#888',font:{size:11},autoSkip:true,maxTicksLimit:15},
+            grid:{color:'rgba(128,128,128,0.07)'} },
+        y:{ title:{display:true,text:'¥ million (real)',font:{size:11},color:'#888'},
+            ticks:{color:'#888',font:{size:11},callback:v=>'¥'+v+'M'},
+            grid:{color:'rgba(128,128,128,0.07)'} }
+      }
+    }
+  });
+
+  // ── Annual table ──────────────────────────────────────────────────────────
+  const keyAges = new Set([START_AGE, fireAge, mortStartAge,
+    mortStartAge ? mortStartAge+mterm : null, 60, 65, MAXAGE].filter(Boolean));
+  const tableRows = rows.filter(r => r.age%2===0 || keyAges.has(r.age));
+
+  const phaseName = {1:'Ph1',2:'Ph2',3:'FIRE',4:'iDeCo',5:'Pension'};
+  const phaseColor = {1:'#888',2:'#b45309',3:'#1a7f37',4:'#b45309',5:'#1a56db'};
+
+  document.getElementById('annual-table').innerHTML = `
+    <table style="width:100%;font-size:12px;border-collapse:collapse">
+      <thead><tr style="color:var(--color-text-secondary,#666);border-bottom:0.5px solid var(--color-border-tertiary,rgba(0,0,0,.12))">
+        <th style="text-align:left;padding:6px 4px;font-weight:500">Age</th>
+        <th style="text-align:left;padding:6px 4px;font-weight:500">Phase</th>
+        <th style="text-align:right;padding:6px 4px;font-weight:500">NISA (¥M) <span class="tip-icon" data-tip="NISA portion of main portfolio.&#10;New contributions: min(savings, ¥3.6M/yr)&#10;until ¥18M lifetime cap.&#10;Starting portfolio assumed all-NISA.">?</span></th>
+        <th style="text-align:right;padding:6px 4px;font-weight:500">Taxable (¥M) <span class="tip-icon" data-tip="Taxable (non-NISA) portion of main portfolio.&#10;= total main − NISA balance.&#10;Grows once NISA cap is reached or&#10;when savings exceed ¥3.6M/yr.">?</span></th>
+        <th style="text-align:right;padding:6px 4px;font-weight:500">iDeCo/↓Fund</th>
+        <th style="text-align:right;padding:6px 4px;font-weight:500">Combined <span class="tip-icon" data-tip="main + iDeCo&#10;(+ down fund in Phase 1)">?</span></th>
+        <th style="text-align:right;padding:6px 4px;font-weight:500">Spend/yr <span class="tip-icon" data-tip="Nominal portfolio withdrawal:&#10;  spend × (1+inflation)^(age−start) − pension&#10;Spend grows with inflation; pension is fixed nominal.&#10;Pension deducted from age 65+.&#10;Shown in retirement only.">?</span></th>
+      </tr></thead>
+      <tbody>${tableRows.map(r => {
+        return `<tr style="border-bottom:0.5px solid var(--color-border-tertiary,rgba(0,0,0,.06));${r.isFireYear?'background:var(--color-background-success,#e6f4ea)':''}">
+          <td style="padding:5px 4px;font-weight:${r.isFireYear?'500':'400'}">${r.age}</td>
+          <td style="padding:5px 4px;font-size:11px;color:${phaseColor[r.phase]}">${phaseName[r.phase]}</td>
+          <td style="text-align:right;padding:5px 4px;${r.isNegative?'color:#c0392b':''}">${fmt(r.nisa_bal)}</td>
+          <td style="text-align:right;padding:5px 4px;color:var(--color-text-secondary,#666);${r.isNegative?'color:#c0392b':''}">${r.taxable_bal>0?fmt(r.taxable_bal):'—'}</td>
+          <td style="text-align:right;padding:5px 4px;color:var(--color-text-secondary,#666)">${r.phase===1 ? fmt(r.down_fund) : fmt(r.port_ideco)}</td>
+          <td style="text-align:right;padding:5px 4px;font-weight:500">${fmt(r.combined)}</td>
+          <td style="text-align:right;padding:5px 4px;color:var(--color-text-secondary,#666)">${r.spendNominal!==null?fmt(r.spendNominal):'—'}</td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>`;
+}
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-'+tab.dataset.tab).classList.add('active');
+  });
+});
+
+sliders.forEach(id => document.getElementById('s-'+id).addEventListener('input', calc));
+
+document.querySelectorAll('#ideco-toggle .toggle-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    iDeCoPayoutMode = btn.dataset.mode;
+    document.querySelectorAll('#ideco-toggle .toggle-btn').forEach(b =>
+      b.classList.toggle('active', b === btn));
+    document.getElementById('annuity-row').style.display =
+      iDeCoPayoutMode === 'annuity' ? 'flex' : 'none';
+    calc();
+  });
+});
+
+document.querySelectorAll('#buytime-toggle .toggle-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    houseBuyMode = btn.dataset.mode;
+    document.querySelectorAll('#buytime-toggle .toggle-btn').forEach(b =>
+      b.classList.toggle('active', b === btn));
+    document.getElementById('buy-age-row').style.display =
+      houseBuyMode === 'fixed' ? 'flex' : 'none';
+    calc();
+  });
+});
+
+calc();
+</script>
+</body>
+</html>
